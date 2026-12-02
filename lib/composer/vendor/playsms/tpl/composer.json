@@ -1,0 +1,21 @@
+{
+    "name": "playsms/tpl",
+    "description": "Dead simple PHP template engine",
+    "keywords": ["template", "tpl", "layout", "playsms"],
+    "homepage": "http://github.com/playsms/tpl",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Anton Raharja",
+            "email": "araharja@protonmail.com",
+            "homepage": "https://antonraharja.com",
+            "role": "Developer"
+        }
+    ],
+    "minimum-stability": "stable",
+    "autoload": {
+        "psr-0": {
+            "Playsms\\": "src/"
+        }
+    }
+}
