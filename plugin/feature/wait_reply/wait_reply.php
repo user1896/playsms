@@ -5,6 +5,25 @@ if (!auth_isvalid()) {
     auth_block();
 }
 
+/*
+    Checks the status directly in the database every 3 seconds in the background using 
+    AJAX polling (via JavaScript's fetch()).
+    * Every 3 seconds, your browser secretly sends a tiny request to api.php?uid=1 without ;
+    touching or reloading the main web page you are looking at.
+    * Because api.php only loads config.php (your database password) and does not load PlaySMS's 
+    main index.php, it bypasses PlaySMS's CSRF security token rotation—so your form never breaks 
+    while you type.
+    * api.php connects straight to your MySQL/MariaDB database and runs:
+    SELECT id, target_number, keyword, status FROM playsms_featureWait_reply WHERE uid = 1 ORDER BY id DESC LIMIT 10
+    * It packages those 10 rows into JSON and sends it back to the browser.
+
+    * Your browser keeps a text copy of the previous database result in memory (lastData).
+    * When the new JSON arrives 3 seconds later, JavaScript compares currentData !== lastData.
+	* If fn.php updated a row from WAITING to COMPLETED: The text strings no longer match, 
+    so JavaScript swaps only the HTML inside <tbody id="sequence-tbody">—turning that single 
+    status cell green without reloading the page.
+*/
+
 switch (_OP_) {
     case 'wait_reply':
         $uid = (int)$user_config['uid'];
