@@ -7,50 +7,27 @@ if (!auth_isvalid()) {
 
 switch (_OP_) {
     case 'wait_reply':
-        $has_waiting = false;
-        $list_html = "<table class='playsms-table-list'>
-            <thead><tr>
-                <th>" . _('Number') . "</th>
-                <th>" . _('Keyword') . "</th>
-                <th>" . _('Status') . "</th>
-            </tr></thead><tbody>";
-        
-        $q = "SELECT * FROM " . _DB_PREF_ . "_featureWait_reply WHERE uid='" . $user_config['uid'] . "' ORDER BY id DESC LIMIT 10";
+        $uid = (int)$user_config['uid'];
+        $form_action = _u('index.php?app=main&inc=feature_wait_reply&op=wait_reply_send');
+        $csrf = _CSRF_FORM_;
+
+        // Render initial rows immediately on page load
+        $initial_rows = "";
+        $q = "SELECT * FROM " . _DB_PREF_ . "_featureWait_reply WHERE uid='" . $uid . "' ORDER BY id DESC LIMIT 10";
         $res = dba_query($q);
         while ($r = dba_fetch_array($res)) {
-            if ($r['status'] == 'WAITING') {
-                $has_waiting = true;
-            }
             $color = ($r['status'] == 'COMPLETED') ? 'green' : 'orange';
-            $list_html .= "<tr>
+            $initial_rows .= "<tr>
                 <td>" . htmlspecialchars($r['target_number']) . "</td>
                 <td>" . htmlspecialchars($r['keyword']) . "</td>
                 <td style='color:" . $color . ";'><strong>" . htmlspecialchars($r['status']) . "</strong></td>
             </tr>";
         }
-        $list_html .= "</tbody></table>";
-
-        $auto_refresh_js = "";
-        if ($has_waiting) {
-            $auto_refresh_js = "
-            <script>
-                let isTyping = false;
-                document.querySelectorAll('input, textarea').forEach(el => {
-                    el.addEventListener('focus', () => isTyping = true);
-                    el.addEventListener('blur', () => isTyping = false);
-                });
-                setInterval(() => {
-                    if (!isTyping) {
-                        window.location.href = '" . _u('index.php?app=main&inc=feature_wait_reply&op=wait_reply') . "';
-                    }
-                }, 4000);
-            </script>";
-        }
 
         $content = _dialog() . "
             <h2>" . _('Send SMS & Wait for Keyword Reply') . "</h2>
-            <form action='" . _u('index.php?app=main&inc=feature_wait_reply&op=wait_reply_send') . "' method='post'>
-                " . _CSRF_FORM_ . "
+            <form action='{$form_action}' method='post'>
+                {$csrf}
                 <table class='playsms-table'>
                     <tr>
                         <td class='label-sizer'>" . _('Recipient Number') . "</td>
@@ -71,9 +48,52 @@ switch (_OP_) {
                 </table>
                 <p><input type='submit' class='button' value='" . _('Send Message 1') . "'></p>
             </form>
-            <h3>" . _('Recent Sequences') . "</h3>
-            " . $list_html . $auto_refresh_js;
 
+            <h3>" . _('Recent Sequences') . "</h3>
+            <table class='playsms-table-list'>
+                <thead>
+                    <tr>
+                        <th>" . _('Number') . "</th>
+                        <th>" . _('Keyword') . "</th>
+                        <th>" . _('Status') . "</th>
+                    </tr>
+                </thead>
+                <tbody id='sequence-tbody'>
+                    {$initial_rows}
+                </tbody>
+            </table>
+
+            <script>
+                let lastData = '';
+
+                function checkStatusUpdates() {
+                    fetch('plugin/feature/wait_reply/api.php?uid={$uid}')
+                        .then(res => res.json())
+                        .then(rows => {
+                            const currentData = JSON.stringify(rows);
+                            // Only update the table if something actually changed
+                            if (lastData !== '' && currentData !== lastData) {
+                                let html = '';
+                                rows.forEach(r => {
+                                    const color = r.status === 'COMPLETED' ? 'green' : 'orange';
+                                    html += '<tr>' +
+                                        '<td>' + r.target_number + '</td>' +
+                                        '<td>' + r.keyword + '</td>' +
+                                        '<td style=\"color:' + color + ';\"><strong>' + r.status + '</strong></td>' +
+                                    '</tr>';
+                                });
+                                document.getElementById('sequence-tbody').innerHTML = html;
+                            }
+                            lastData = currentData;
+                        })
+                        .catch(err => console.error('Status check failed:', err));
+                }
+
+                // Grab initial snapshot and check every 3 seconds
+                checkStatusUpdates();
+                setInterval(checkStatusUpdates, 3000);
+            </script>
+        ";
         _p($content);
         break;
 
